@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>APCS 裝飲料視覺化工具</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; background: #f0f0f0; }
+        .container-box { margin-top: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        canvas { border: 2px solid #333; background: #fff; }
+        .controls { margin-bottom: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .log { margin-top: 15px; width: 300px; max-height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 5px; font-size: 14px; }
+        .highlight { color: red; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h2>裝飲料水位變化視覺化</h2>
+    <div class="container-box">
+        <div class="controls">
+            <label>w1 (下寬): <input type="number" id="w1" value="10" min="1"></label>
+            <label>h1 (下高): <input type="number" id="h1" value="50" min="1"></label>
+            <label>w2 (上寬): <input type="number" id="w2" value="5" min="1"></label>
+            <label>h2 (上高): <input type="number" id="h2" value="50" min="1"></label>
+            <label>v (倒水量): <input type="number" id="v" value="500" min="1"></label>
+            <button onclick="pour()">倒水！</button>
+            <button onclick="reset()">重設</button>
+        </div>
+        <canvas id="cupCanvas" width="300" height="400"></canvas>
+        <div id="status">當前水位: 0 cm</div>
+        <div id="maxInc" class="highlight">最大上升量: 0 cm</div>
+        <div class="log" id="log">--- 倒水紀錄 ---</div>
+    </div>
+
+    <script>
+        let currentHeight = 0;
+        let maxIncrement = 0;
+        const canvas = document.getElementById('cupCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function draw() {
+            const w1 = parseInt(document.getElementById('w1').value);
+            const h1 = parseInt(document.getElementById('h1').value);
+            const w2 = parseInt(document.getElementById('w2').value);
+            const h2 = parseInt(document.getElementById('h2').value);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const scale = 300 / (h1 + h2 + 10);
+            const centerX = canvas.width / 2;
+            const bottomY = canvas.height - 20;
+
+            // 畫杯子外框
+            ctx.beginPath();
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            // 下方長方體
+            ctx.strokeRect(centerX - (w1*2), bottomY - (h1*scale), w1*4, h1*scale);
+            // 上方長方體
+            ctx.strokeRect(centerX - (w2*2), bottomY - (h1+h2)*scale, w2*4, h2*scale);
+
+            // 畫水
+            ctx.fillStyle = 'rgba(0, 150, 255, 0.6)';
+            if (currentHeight <= h1) {
+                ctx.fillRect(centerX - (w1*2), bottomY - (currentHeight*scale), w1*4, currentHeight*scale);
+            } else {
+                ctx.fillRect(centerX - (w1*2), bottomY - (h1*scale), w1*4, h1*scale);
+                ctx.fillRect(centerX - (w2*2), bottomY - (currentHeight*scale), w2*4, (currentHeight - h1)*scale);
+            }
+        }
+
+        function pour() {
+            const w1 = parseInt(document.getElementById('w1').value);
+            const h1 = parseInt(document.getElementById('h1').value);
+            const w2 = parseInt(document.getElementById('w2').value);
+            const h2 = parseInt(document.getElementById('h2').value);
+            const v = parseInt(document.getElementById('v').value);
+            const totalH = h1 + h2;
+
+            if (currentHeight >= totalH) {
+                alert("杯子已經滿了！");
+                return;
+            }
+
+            let oldHeight = currentHeight;
+            let remainingV = v;
+
+            // 如果還在下方長方體
+            if (currentHeight < h1) {
+                let volToFillBottom = (h1 - currentHeight) * (w1 * w1);
+                if (remainingV <= volToFillBottom) {
+                    currentHeight += remainingV / (w1 * w1);
+                    remainingV = 0;
+                } else {
+                    currentHeight = h1;
+                    remainingV -= volToFillBottom;
+                }
+            }
+
+            // 如果水進入上方長方體
+            if (remainingV > 0 && currentHeight >= h1) {
+                let volToFillTop = (totalH - currentHeight) * (w2 * w2);
+                if (remainingV <= volToFillTop) {
+                    currentHeight += remainingV / (w2 * w2);
+                } else {
+                    currentHeight = totalH;
+                }
+            }
+
+            let increment = Math.round(currentHeight - oldHeight);
+            if (increment > maxIncrement) maxIncrement = increment;
+
+            updateUI(increment);
+            draw();
+        }
+
+        function updateUI(inc) {
+            document.getElementById('status').innerText = `當前水位: ${Math.round(currentHeight)} cm`;
+            document.getElementById('maxInc').innerText = `最大上升量: ${maxIncrement} cm`;
+            const log = document.getElementById('log');
+            log.innerHTML += `<div>倒入後上升: ${inc} cm</div>`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function reset() {
+            currentHeight = 0;
+            maxIncrement = 0;
+            document.getElementById('log').innerHTML = "--- 倒水紀錄 ---";
+            updateUI(0);
+            draw();
+        }
+
+        draw();
+    </script>
+</body>
+</html>
